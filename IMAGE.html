@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Forgery Detector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Light gray background */
+        }
+        .container {
+            max-width: 600px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .upload-box {
+            border: 2px dashed #cbd5e1; /* Tailwind gray-300 */
+            border-radius: 8px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+        }
+        .upload-box:hover {
+            background-color: #e9ecef; /* Lighter gray on hover */
+        }
+        #imagePreview {
+            max-width: 100%;
+            max-height: 300px;
+            margin-top: 1rem;
+            border-radius: 8px;
+            object-fit: contain; /* Ensures image aspect ratio is maintained */
+        }
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background-color: #3b82f6; /* Tailwind blue-500 */
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #2563eb; /* Tailwind blue-600 */
+        }
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+        .btn-secondary {
+            background-color: #ef4444; /* Tailwind red-500 */
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #dc2626; /* Tailwind red-600 */
+        }
+        .result-area {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 1.125rem; /* text-lg */
+            font-weight: 600;
+        }
+        .result-authentic {
+            background-color: #d1fae5; /* Tailwind green-100 */
+            color: #065f46; /* Tailwind green-800 */
+            border: 1px solid #6ee7b7; /* Tailwind green-300 */
+        }
+        .result-manipulated {
+            background-color: #fee2e2; /* Tailwind red-100 */
+            color: #991b1b; /* Tailwind red-800 */
+            border: 1px solid #fca5a5; /* Tailwind red-300 */
+        }
+        .result-pending {
+            background-color: #e0e7ff; /* Tailwind indigo-100 */
+            color: #3730a3; /* Tailwind indigo-800 */
+            border: 1px solid #a5b4fc; /* Tailwind indigo-300 */
+        }
+        .loader {
+            border: 4px solid #f3f3f3; /* Light grey */
+            border-top: 4px solid #3b82f6; /* Blue */
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 1rem auto 0;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Custom modal styles */
+        .modal {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000; /* Ensure modal is on top */
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 90%;
+            width: 400px;
+        }
+        .modal-close-btn {
+            margin-top: 1rem;
+            background-color: #6b7280; /* Tailwind gray-500 */
+        }
+        .modal-close-btn:hover {
+            background-color: #4b5563; /* Tailwind gray-600 */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-800">Image Forgery Detector</h1>
+            <p class="text-gray-600 mt-2">Upload an image to check for signs of manipulation.</p>
+        </header>
+
+        <div id="uploadArea" class="upload-box" onclick="document.getElementById('imageUpload').click()">
+            <input type="file" id="imageUpload" accept="image/png, image/jpeg, image/webp" class="hidden">
+            <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <p class="mt-2 text-sm text-gray-600">
+                <span class="font-semibold">Click to upload</span> or drag and drop
+            </p>
+            <p class="text-xs text-gray-500">PNG, JPG, WEBP up to 10MB</p>
+        </div>
+
+        <div id="imagePreviewContainer" class="text-center mt-6 hidden">
+            <img id="imagePreview" src="#" alt="Image Preview">
+        </div>
+
+        <div id="controls" class="mt-6 flex flex-col sm:flex-row justify-center gap-4 hidden">
+            <button id="analyzeButton" class="btn btn-primary w-full sm:w-auto">
+                Analyze Image
+            </button>
+            <button id="clearButton" class="btn btn-secondary w-full sm:w-auto">
+                Clear Image
+            </button>
+        </div>
+        
+        <div id="loadingIndicator" class="loader hidden"></div>
+
+        <div id="resultArea" class="result-area hidden">
+            <p id="resultText"></p>
+        </div>
+    </div>
+
+    <div id="messageModal" class="modal">
+        <div class="modal-content">
+            <p id="modalMessageText" class="text-gray-700 text-lg"></p>
+            <button id="modalCloseButton" class="btn btn-primary modal-close-btn">OK</button>
+        </div>
+    </div>
+    <script>
+        // DOM Elements
+        const imageUpload = document.getElementById('imageUpload');
+        const uploadArea = document.getElementById('uploadArea');
+        const imagePreviewContainer = document.getElementById('imagePreviewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const analyzeButton = document.getElementById('analyzeButton');
+        const clearButton = document.getElementById('clearButton');
+        const controls = document.getElementById('controls');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const resultArea = document.getElementById('resultArea');
+        const resultText = document.getElementById('resultText');
+        
+        // Modal elements
+        const messageModal = document.getElementById('messageModal');
+        const modalMessageText = document.getElementById('modalMessageText');
+        const modalCloseButton = document.getElementById('modalCloseButton');
+
+        let currentImageBase64 = null; // To store the base64 string of the uploaded image
+
+        // !!! IMPORTANT: Replace "YOUR_GOOGLE_GEMINI_API_KEY_HERE" with your actual API Key.
+        // WARNING: Exposing your API key in frontend code is INSECURE for production.
+        // Use a backend proxy for production applications.
+        // FIX: Added quotes around the API key.
+       const GOOGLE_GEMINI_API_KEY = "YOUR_API_KEY"; 
+
+
+        // --- Modal Functions ---
+        function showModal(message) {
+            modalMessageText.textContent = message;
+            messageModal.classList.add('active');
+        }
+
+        function closeModal() {
+            messageModal.classList.remove('active');
+        }
+
+        modalCloseButton.addEventListener('click', closeModal);
+        // Close modal if clicked outside the content (optional)
+        messageModal.addEventListener('click', (event) => {
+            if (event.target === messageModal) {
+                closeModal();
+            }
+        });
+
+
+        // --- Image Upload and Preview ---
+        imageUpload.addEventListener('change', handleImageUpload);
+        
+        // Drag and Drop functionality
+        uploadArea.addEventListener('dragover', (event) => {
+            event.preventDefault(); // Prevent default behavior (Prevent file from being opened)
+            uploadArea.classList.add('bg-blue-50'); // Optional: visual feedback
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('bg-blue-50'); // Optional: visual feedback
+        });
+        uploadArea.addEventListener('drop', (event) => {
+            event.preventDefault();
+            uploadArea.classList.remove('bg-blue-50');
+            if (event.dataTransfer.files && event.dataTransfer.files[0]) {
+                imageUpload.files = event.dataTransfer.files; // Assign dropped files to input
+                handleImageUpload({ target: imageUpload }); // Trigger handler
+            }
+        });
+
+
+        function handleImageUpload(event) {
+            console.log("handleImageUpload started."); // Added for debugging
+            const file = event.target.files[0];
+            if (file) {
+                console.log("File detected:", file.name, file.type, file.size); // Added for debugging
+
+                // Validate file type
+                const validTypes = ['image/png', 'image/jpeg', 'image/webp'];
+                if (!validTypes.includes(file.type)) {
+                    console.warn("Invalid file type detected:", file.type); // Added for debugging
+                    showModal('Invalid file type. Please upload a PNG, JPG, or WEBP image.');
+                    resetInterface();
+                    return;
+                }
+
+                // Validate file size (e.g., 10MB limit)
+                const maxSize = 10 * 1024 * 1024; 
+                if (file.size > maxSize) {
+                    console.warn("File too large:", file.size); // Added for debugging
+                    showModal('File is too large. Maximum size is 10MB.');
+                    resetInterface();
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    console.log("FileReader loaded image data."); // Added for debugging
+                    imagePreview.src = e.target.result;
+                    currentImageBase64 = e.target.result.split(',')[1]; // Get base64 part
+                    imagePreviewContainer.classList.remove('hidden');
+                    uploadArea.classList.add('hidden'); // Hide upload box
+                    
+                    // Check if controls element exists and has 'hidden' class
+                    if (controls) {
+                        console.log("Controls element found. Current classes:", controls.classList); // Added for debugging
+                        controls.classList.remove('hidden'); // <--- THIS LINE SHOWS THE BUTTONS
+                        console.log("Controls hidden class removed. New classes:", controls.classList); // Added for debugging
+                    } else {
+                        console.error("Error: 'controls' element not found in the DOM!"); // Added for debugging
+                    }
+
+                    resultArea.classList.add('hidden'); // Hide previous results
+                    resultText.textContent = '';
+                    console.log("Image preview and controls updated."); // Added for debugging
+                }
+                reader.onerror = function() { // Added error handler for FileReader
+                    console.error("FileReader error:", reader.error);
+                    showModal("Could not read the image file. Please try another one.");
+                    resetInterface();
+                };
+                reader.readAsDataURL(file);
+                console.log("FileReader started reading file."); // Added for debugging
+            } else {
+                console.log("No file selected."); // Added for debugging
+            }
+        }
+
+        // --- Clear Button Functionality ---
+        clearButton.addEventListener('click', resetInterface);
+
+        function resetInterface() {
+            imageUpload.value = null; // Clear file input
+            imagePreview.src = '#';
+            currentImageBase64 = null;
+            imagePreviewContainer.classList.add('hidden');
+            uploadArea.classList.remove('hidden'); // Show upload box
+            controls.classList.add('hidden');
+            loadingIndicator.classList.add('hidden');
+            resultArea.classList.add('hidden');
+            resultText.textContent = '';
+            resultArea.className = 'result-area hidden'; // Reset result area classes
+        }
+
+        // --- Forgery Detection Logic ---
+        analyzeButton.addEventListener('click', detectForgery);
+
+        async function detectForgery() {
+            if (!currentImageBase64) {
+                showModal('Please upload an image first.');
+                return;
+            }
+
+            // Check if API key is set
+            if (!GOOGLE_GEMINI_API_KEY || GOOGLE_GEMINI_API_KEY === "YOUR_GOOGLE_GEMINI_API_KEY_HERE") {
+                showModal('API Key not configured. Please set your Google Gemini API key in the JavaScript code.');
+                return;
+            }
+
+
+            loadingIndicator.classList.remove('hidden');
+            resultArea.classList.add('hidden');
+            analyzeButton.disabled = true;
+            clearButton.disabled = true;
+
+            const prompt = `Analyze the provided image for any signs of digital manipulation, such as object removal, insertion, splicing, content-aware fill inconsistencies, unusual lighting or shadows, or other common forgery techniques. Based on your analysis, classify the image as either 'Authentic' or 'Manipulated'. Please respond with only one of these two words: 'Authentic' or 'Manipulated'. If you are unsure, respond with 'Uncertain'.`;
+            
+            // Determine the MIME type from the file input (most reliable)
+            const fileInput = document.getElementById('imageUpload');
+            const mimeType = fileInput.files[0] ? fileInput.files[0].type : 'image/jpeg'; // Fallback if no file
+
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            {
+                                inlineData: {
+                                    mimeType: mimeType,
+                                    data: currentImageBase64
+                                }
+                            }
+                        ]
+                    }
+                ],
+            };
+
+            // Direct API call to Google Gemini API
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GOOGLE_GEMINI_API_KEY}`;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    console.error('API Error Response:', errorData);
+                    throw new Error(`API request failed: ${errorData.error?.message || response.statusText}`);
+                }
+
+                const result = await response.json();
+                
+                let analysisResult = 'Could not determine.';
+                if (result.candidates && result.candidates.length > 0 &&
+                    result.candidates[0].content && result.candidates[0].content.parts &&
+                    result.candidates[0].content.parts.length > 0) {
+                    analysisResult = result.candidates[0].content.parts[0].text.trim();
+                } else {
+                    console.warn("Unexpected API response structure:", result);
+                    analysisResult = "Unexpected response from AI. Please try again.";
+                }
+                
+                displayResult(analysisResult);
+
+            } catch (error) {
+                console.error('Error during forgery detection:', error);
+                displayResult(`Error: ${error.message || 'Failed to analyze image. Check console for details.'}`);
+            } finally {
+                loadingIndicator.classList.add('hidden');
+                analyzeButton.disabled = false;
+                clearButton.disabled = false;
+            }
+        }
+        
+        function getImageMimeType(base64String) {
+            const fileInput = document.getElementById('imageUpload');
+            if (fileInput.files && fileInput.files[0] && fileInput.files[0].type) {
+                return fileInput.files[0].type;
+            }
+            if (base64String && base64String.startsWith('/9j/')) return 'image/jpeg';
+            if (base64String && base64String.startsWith('iVBORw0KGgo')) return 'image/png';
+            if (base64String && base64String.startsWith('UklGR')) return 'image/webp'; 
+            
+            return 'image/jpeg'; // A general default if all else fails
+        }
+
+
+        function displayResult(text) {
+            resultText.textContent = text;
+            resultArea.classList.remove('hidden', 'result-authentic', 'result-manipulated', 'result-pending');
+
+            const lowerText = text.toLowerCase();
+
+            if (lowerText.includes('authentic')) {
+                resultArea.classList.add('result-authentic');
+            } else if (lowerText.includes('manipulated')) {
+                resultArea.classList.add('result-manipulated');
+            } else {
+                resultArea.classList.add('result-pending'); // For uncertain or error cases
+            }
+        }
+    </script>
+</body>
+</html>
